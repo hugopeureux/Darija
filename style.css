@@ -281,3 +281,4 @@ textarea{padding:.55rem .65rem;font:inherit;font-size:1rem}
 /* revoir les cartes précédentes */
 #back1{flex:none;min-width:2.5rem;font-size:1.3rem;font-weight:800;padding:0 .6rem}
 .prevcard .res{margin-top:.6rem}
+.seclearn{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}

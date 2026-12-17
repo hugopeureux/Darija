@@ -580,7 +580,10 @@ function screenLesson(id) {
       + `<div class="legend" style="width:100%">Touche une étape pour y aller. La lecture se valide en bas de la leçon${q.dl ? ', un dialogue en le jouant' : ''}${q.ex ? ', un exercice en le marquant comme fait' : ''}.</div>`;
     const ss = sectionsOf(id);
     $$('#secs .chip').forEach(c => { const x = ss.find(y => y.i === +c.dataset.s); const okS = !!x && !x.left.length; c.classList.toggle('learned', okS); c.textContent = (okS ? '✓ ' : '') + c.dataset.t; });
-    $$('#lbody .seclearn').forEach(el => { const x = ss.find(y => y.i === +el.dataset.sec); el.innerHTML = x && x.left.length ? `<button type="button" class="btn small ghost" data-learnsec="${x.i}">Apprendre cette section (${x.left.length})</button>` : x ? '<span class="tag t-ok">Section apprise</span>' : ''; });
+    $$('#lbody .seclearn').forEach(el => { const x = ss.find(y => y.i === +el.dataset.sec); if (!x) { el.innerHTML = ''; return; }
+      const seen = x.items.filter(it => st(it)).length;
+      el.innerHTML = (x.left.length ? `<button type="button" class="btn small ghost" data-learnsec="${x.i}" aria-label="Apprendre cette section">Apprendre (${x.left.length})</button>` : '<span class="tag t-ok">Section apprise</span>')
+        + (seen ? `<button type="button" class="btn small ghost" data-revsec="${x.i}" aria-label="Réviser cette section">Réviser (${seen})</button>` : ''); });
     $$('#lbody [data-dlg]').forEach(el => { const dd = P.dlg[id + '/' + el.dataset.dlg]; el.innerHTML = dd ? `<span class="tag t-ok">Validé le ${esc(dd.split('-').reverse().join('/'))}</span>` : '<span class="tag">Pas encore validé</span>'; });
     const dnext = DIALOGS.find(d => d.id === id && !P.dlg[id + '/' + d.idx]);
     $('#lend').innerHTML = q.read
@@ -606,6 +609,7 @@ function screenLesson(id) {
     if (rv && lessonMode !== 'read') rv.classList.toggle('show');
     else if (rv && rv.dataset.k && !e.target.closest('.more') && IMAP[rv.dataset.k]) itemPanel(rv, IMAP[rv.dataset.k], false);   // lecture : fiche du mot
     const sb = e.target.closest('[data-sol]'); if (sb) { const box = sb.closest('.ex'); const sols = $$('.sol', box); const show = sols.some(x => x.hidden); sols.forEach(x => { x.hidden = !show; }); sb.textContent = show ? 'Cacher le corrigé' : 'Voir le corrigé'; }
+    const rs = e.target.closest('[data-revsec]'); if (rs) { revSection(+rs.dataset.revsec); return; }
     const ls = e.target.closest('[data-learnsec]'); if (ls) { const x = sectionsOf(id).find(y => y.i === +ls.dataset.learnsec); if (x) startLearn(x.left, { id, sec: x.i, title: x.title }); return; }
     const db = e.target.closest('[data-done]'); if (db) { const box = db.closest('.ex'); const k2 = box.dataset.ex; if (P.ex[k2]) delete P.ex[k2]; else { P.ex[k2] = dayKey(); bonus(); } save(); drawSteps(); $('.done', box).textContent = P.ex[k2] ? '✓ fait le ' + P.ex[k2] : ''; db.textContent = P.ex[k2] ? 'Refaire plus tard' : 'Marquer comme fait'; }
   };
@@ -613,6 +617,11 @@ function screenLesson(id) {
   if ($('#abc')) $('#abc').onclick = () => { free = { ids: [], src: 'alpha', mode: 'qcm', n: 20 }; runFree(); };
   if (!s.n) return;
   $('#lrn').onclick = () => learnPicker(id);
+  const revSection = i => {   // réviser uniquement les éléments déjà vus d'une section
+    const x = sectionsOf(id).find(y => y.i === i); if (!x) return;
+    const its = x.items.filter(it => st(it));
+    startSession('Révision · ' + x.title, pickWeighted(its, its.length).map(it => ({ type: taskFor(it), it })), () => revSection(i), 'free');
+  };
   const revLesson = () => { const its = ITEMS.filter(i => i.refs.includes(id) && st(i)); startSession('Révision · ' + lessonLabel(id), pickWeighted(its, 20).map(it => ({ type: taskFor(it), it })), revLesson, 'free'); };
   $('#rvw').onclick = revLesson;
 }
