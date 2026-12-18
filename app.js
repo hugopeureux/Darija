@@ -1159,10 +1159,38 @@ function screenProgres(anchor) {
   $('label.btn', view).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#imp').click(); } };
   if (anchor === 'sauvegarde') setTimeout(() => $('#sauvegarde').scrollIntoView(), 50);
 }
+function backupText() {   // fichier lisible : un résumé en français, puis les données (une ligne par élément), que l'import relit
+  const o = Object.assign({}, P, { app: 'darija', exported: new Date().toISOString(), content: D.hash });
+  const its = ALL.filter(i => st(i)), kn = its.filter(i => boxOf(i) >= ACQUIS).length;
+  const weak = ITEMS.filter(i => st(i) && st(i).ko > 0 && boxOf(i) < ACQUIS).sort((a, b) => st(b).ko - st(a).ko).slice(0, 15);
+  const word = it => it.fix ? 'faute : ' + it.wrong + ' → ' + it.right : it.frp + ' → ' + it.djp;
+  const L = [];
+  L.push('SAUVEGARDE DE L\'APPLICATION DARIJA', 'Exportée le ' + new Date().toLocaleString('fr-FR') + ' · contenu du cours ' + D.hash, '');
+  L.push('RÉSUMÉ', `  Éléments en révision : ${its.length} sur ${ALL.length}, dont ${kn} acquis`, `  Série : ${plural(streak(), 'jour')} · séances enregistrées : ${P.sessions.length}`,
+    `  Leçons lues : ${Object.keys(P.read).length} · dialogues validés : ${Object.keys(P.dlg).length} · exercices faits : ${Object.keys(P.ex).length}`,
+    `  Notes en attente : ${liveNotes().filter(n => !n.done).length}`, '', 'PAR LEÇON (acquis / en révision / total)');
+  NAV.filter(id => lessonStats(id).n).forEach(id => { const q = lessonStats(id); L.push(`  ${lessonLabel(id).padEnd(12)} ${String(q.known).padStart(4)} / ${String(q.seen).padStart(4)} / ${String(q.n).padStart(4)}  ${strip(byId[id].title)}`); });
+  L.push('', 'ERREURS À RETRAVAILLER');
+  if (!weak.length) L.push('  (aucune)'); else weak.forEach(i => L.push(`  ${word(i)}  (raté ${st(i).ko} fois)`));
+  L.push('', '== DONNÉES : ne pas modifier, c\'est ce que l\'application relit à l\'import ==', '{');
+  const LIST = ['days', 'sessions', 'notes', 'items'];   // une ligne par jour, séance, note et élément
+  const ks = Object.keys(o).filter(k => !LIST.includes(k)).concat(LIST.filter(k => k in o));
+  ks.forEach((k, n) => {
+    const end = n < ks.length - 1 ? ',' : ''; const v = o[k];
+    if (!LIST.includes(k)) { L.push(`"${k}": ${JSON.stringify(v)}${end}`); return; }
+    const arr = Array.isArray(v), ent = arr ? v.map(x => [null, x]) : Object.entries(v);
+    L.push(`"${k}": ${arr ? '[' : '{'}`);
+    ent.forEach(([kk, x], m) => { if (k === 'items') { const it = findItem(kk); x = Object.assign({}, x); if (it) x.mot = word(it); } L.push('  ' + (arr ? '' : JSON.stringify(kk) + ': ') + JSON.stringify(x) + (m < ent.length - 1 ? ',' : '')); });
+    L.push((arr ? ']' : '}') + end);
+  });
+  L.push('}', '');
+
+  return L.join('\n');
+}
 function exportProgress() {
   // Android ne partage pas les fichiers .json : la sauvegarde part en .txt (le contenu reste du JSON, l'import l'accepte)
   const name = 'darija-progression-' + dayKey() + '.txt';
-  const data = JSON.stringify(Object.assign({}, P, { app: 'darija', exported: new Date().toISOString(), content: D.hash }));
+  const data = backupText();
   const file = new File([data], name, { type: 'text/plain' });
   const done = () => { P.backup = Date.now(); save(); toast('Progression exportée.'); };
   const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); done(); };
@@ -1172,7 +1200,7 @@ function exportProgress() {
 function importProgress(f) {
   if (!f) return;
   f.text().then(t => {
-    let raw = JSON.parse(t);
+    const j0 = t.search(/^\{/m); let raw = JSON.parse(j0 > 0 ? t.slice(j0) : t);   // le résumé en tête du fichier est ignoré
     if (!raw || typeof raw.items !== 'object') throw new Error('format');
     if (Object.keys(raw.items).some(k => /^[LA]\d\d\|/.test(k))) raw = fromV1(raw);   // sauvegarde de la première version
     if (!confirm('Remplacer la progression de ce téléphone par celle du fichier ? (L\'actuelle est gardée de côté : Réglages > Rétablir.)')) return;
