@@ -1152,7 +1152,7 @@ function screenProgres(anchor) {
   <div class="lab l-fix">${IC.fix}Mes erreurs (${weak.length})</div>${weak.length ? `<button type="button" class="btn small" id="rw">Réviser mes erreurs</button><div class="vocab" style="margin-top:.4rem">${weak.slice(0, 40).map(i => `<div class="it"><div class="fr">${i.fr} <span class="muted">· raté ${st(i).ko} fois</span></div><div class="dj">${i.dj}</div><div class="ar">${esc(i.ar)}</div></div>`).join('')}</div>` : '<p class="muted">Rien pour l\'instant.</p>'}
   <div class="lab">Dernières séances</div>${P.sessions.slice(-10).reverse().map(s => `<div class="prog"><span>${esc(s.d)} · ${esc(s.t)}</span><span>${Number(s.ok)}/${Number(s.n)}</span></div>`).join('') || '<p class="muted">Aucune séance.</p>'}
   <div class="lab" id="sauvegarde">Sauvegarde</div><p class="muted">Ta progression est enregistrée sur ce téléphone${P.persisted ? ' (stockage protégé)' : ''}. Dernier export : ${P.backup ? new Date(P.backup).toLocaleDateString('fr-FR') : 'jamais'}. Exporte-la de temps en temps : tu peux aussi m'envoyer le fichier pour que tes fiches d'exercices ciblent tes erreurs.</p>
-  <div class="chips"><button type="button" class="btn small" id="exp">Exporter</button><label class="btn small ghost" tabindex="0">Importer<input type="file" id="imp" accept=".json,application/json" hidden></label><a class="btn small ghost" href="#/reglages">Réglages</a><a class="btn small ghost" href="#/notes">Mes notes</a></div>`;
+  <div class="chips"><button type="button" class="btn small" id="exp">Exporter</button><label class="btn small ghost" tabindex="0">Importer<input type="file" id="imp" accept=".txt,.json,text/plain,application/json" hidden></label><a class="btn small ghost" href="#/reglages">Réglages</a><a class="btn small ghost" href="#/notes">Mes notes</a></div>`;
   if ($('#rw')) $('#rw').onclick = () => { free = { ids: [], src: 'erreurs', mode: 'auto', n: 20 }; runFree(); };
   $('#exp').onclick = exportProgress;
   $('#imp').onchange = e => importProgress(e.target.files[0]);
@@ -1160,12 +1160,14 @@ function screenProgres(anchor) {
   if (anchor === 'sauvegarde') setTimeout(() => $('#sauvegarde').scrollIntoView(), 50);
 }
 function exportProgress() {
-  const name = 'darija-progression-' + dayKey() + '.json';
+  // Android ne partage pas les fichiers .json : la sauvegarde part en .txt (le contenu reste du JSON, l'import l'accepte)
+  const name = 'darija-progression-' + dayKey() + '.txt';
   const data = JSON.stringify(Object.assign({}, P, { app: 'darija', exported: new Date().toISOString(), content: D.hash }));
-  const file = new File([data], name, { type: 'application/json' });
+  const file = new File([data], name, { type: 'text/plain' });
   const done = () => { P.backup = Date.now(); save(); toast('Progression exportée.'); };
-  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Progression darija' }).then(done).catch(() => {});
-  else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); done(); }
+  const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); done(); };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Progression darija' }).then(done).catch(e => { if (!e || e.name !== 'AbortError') download(); });
+  else download();
 }
 function importProgress(f) {
   if (!f) return;
