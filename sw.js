@@ -1,5 +1,5 @@
 /* Cache hors ligne de l'application Darija. VERSION est recalculée par export_app.py à chaque mise à jour. */
-const VERSION = 'darija-a921f72e-b7c78a';
+const VERSION = 'darija-234f68f7-6e1947';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

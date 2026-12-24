@@ -11,7 +11,7 @@ const HOUR = 3600000;
 const byId = {};
 D.lessons.forEach(l => { byId[l.id] = l; });
 byId.MEMO = D.memo;
-// Ordre d'apprentissage : celui des parties (l'annexe de la leçon 13 vient en dernier).
+// Ordre d'apprentissage : celui des parties (l'annexe A13 vient en dernier).
 // Ordre d'affichage : l'annexe juste après sa leçon.
 const LEARN = D.parts.flatMap(p => p.ids).filter(id => byId[id]);
 const navOf = ids => { const o = ids.filter(x => x[0] !== 'A'); ids.filter(x => x[0] === 'A').forEach(a => { const k = o.indexOf('L' + a.slice(1)); o.splice(k < 0 ? o.length : k + 1, 0, a); }); return o; };
@@ -29,8 +29,8 @@ const norm = s => noAcc(strip(s).toLowerCase()).replace(/\([^)]*\)/g, '').replac
 const simple = s => noAcc(strip(s).toLowerCase()).replace(/\([^)]*\)/g, '').replace(/[«»"“”?!.,;:…]/g, '').replace(/\s+/g, ' ').trim();
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
-const lessonLabel = id => id === 'MEMO' ? 'Mémo' : id[0] === 'A' ? 'L' + id.slice(1) + ' annexe' : byId[id] ? 'L' + String(byId[id].n).padStart(2, '0') : id;
-const lessonName = id => id[0] === 'A' ? "l'annexe de la leçon " + Number(id.slice(1)) : 'la leçon ' + byId[id].n;
+const lessonLabel = id => id === 'MEMO' ? 'Mémo' : id[0] === 'A' ? 'L' + String(byId['L' + id.slice(1)].n).padStart(2, '0') + ' annexe' : byId[id] ? 'L' + String(byId[id].n).padStart(2, '0') : id;
+const lessonName = id => id[0] === 'A' ? "l'annexe de la leçon " + byId['L' + id.slice(1)].n : 'la leçon ' + byId[id].n;
 /* Journée d'étude : elle commence à 4 h du matin (réviser à 23 h 50 ou à 1 h compte pour la même journée).
    Tout est calculé en heure locale, ce qui reste juste aux changements d'heure. */
 const SHIFT = 4;
@@ -550,7 +550,7 @@ function screenLesson(id) {
   if (id === 'MEMO') return screenMemo();
   const l = byId[id]; if (!l) return screenLessons();
   if (!syncing && P.last !== id) { P.last = id; save(); }
-  setHead(id[0] === 'A' ? 'Annexe de la leçon ' + Number(id.slice(1)) : `Leçon ${l.n}`, true);
+  setHead(id[0] === 'A' ? 'Annexe de la leçon ' + byId['L' + id.slice(1)].n : `Leçon ${l.n}`, true);
   const s = lessonStats(id); const nNew = nextNew(9999, [id]).length;
   let hi = 0, dl = 0, ex = 0; const secs = [];
   const body = l.blocks.map(b => {
